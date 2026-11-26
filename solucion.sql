@@ -57,8 +57,6 @@ END //
 
 DELIMITER ;
 
-
-
 -- ================================================
 -- ================================================
 CALL p_populate();
@@ -72,3 +70,37 @@ SELECT f_num_subordinates(1);    -- 0
 -- Deben fallar 
 CALL p_end_contract(4, '2026-12-31'); -- Luis ya terminó
 CALL p_end_contract(99, '2026-12-31'); -- no existe
+
+-- ======================================================================
+DELIMITER //
+CREATE OR REPLACE PROCEDURE p_raise_department_salaries(p_department_id INT, p_percentage DOUBLE)
+BEGIN 
+	IF p_percentage IS NULL OR p_percentage <= 0 OR p_percentage > 10 THEN
+      SIGNAL SQLSTATE '45000'
+         SET MESSAGE_TEXT = 'El porcentaje debe ser mayor que 0 y como mucho 10.';
+   END IF;
+	
+	IF NOT EXISTS (SELECT 1 FROM employees 
+		WHERE department_id = p_department_id
+      AND end_date IS NULL
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'El departamento no existe o no tiene empleados activos.';
+    END IF;
+    
+   
+
+-- ====================================================================
+CALL p_populate();
+
+-- En Arte (1) suben Pedro (2300 -> 2415), Jose (2500 -> 2625) y Daniel (1500 -> 1575);
+-- Luis y Ana ya terminaron y no cambian
+CALL p_raise_department_salaries(1, 5);
+SELECT * FROM employees;
+
+-- Deben fallar:
+CALL p_raise_department_salaries(1, 15); -- más del 10 %
+CALL p_raise_department_salaries(3, 5);  -- Informática no tiene empleados activos
+
+-- Antigüedad de Pedro (depende del día en que se ejecute)
+SELECT f_seniority(1);
